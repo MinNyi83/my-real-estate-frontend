@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>အိမ်ခြံမြေ စာရင်းများ | Edge Real Estate</title>
+    <!-- Tailwind CSS (အလှဆင်ရန်အတွက်) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Inter Font ကို အသုံးပြုရန် */
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        .property-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .property-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <div class="container mx-auto p-4 sm:p-8">
+        <!-- Header Section -->
+        <header class="text-center py-6 mb-8 bg-white shadow-lg rounded-xl">
+            <h1 class="text-4xl font-extrabold text-indigo-700 mb-2">Edge Property Listings</h1>
+            <p class="text-lg text-gray-600">Cloudflare Workers နှင့် D1 ဖြင့် ပံ့ပိုးထားသော အိမ်ခြံမြေစာရင်းများ</p>
+            <button onclick="window.location.href='#login-form'" class="mt-4 px-4 py-2 bg-indigo-500 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-600 transition duration-300">
+                Agent ဝင်ရောက်ရန်
+            </button>
+        </header>
+
+        <!-- Main Property Grid -->
+        <main>
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 border-b-2 border-indigo-400 pb-2">ရရှိနိုင်သော အိမ်ခြံမြေများ</h2>
+            <div id="property-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Data များကို ဤနေရာတွင် JavaScript ဖြင့် ဖြည့်သွင်းမည် -->
+                <p id="loading-message" class="col-span-full text-center text-lg text-gray-500">
+                    စာရင်းများကို ဆွဲယူနေပါသည်...
+                </p>
+                <p id="error-message" class="col-span-full text-center text-xl text-red-500 hidden">
+                    ဒေတာများ ဆွဲယူရာတွင် အမှားအယွင်း ဖြစ်ပွားခဲ့သည်။ (API URL ကို စစ်ဆေးပါ)
+                </p>
+            </div>
+        </main>
+
+        <!-- Agent Login Form (Simple Example) -->
+        <section id="login-form" class="mt-16 pt-8 border-t border-gray-200">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Agent Login</h2>
+            <div class="max-w-md mx-auto bg-white p-6 rounded-xl shadow-lg">
+                <form id="agent-login-form">
+                    <div class="mb-4">
+                        <label for="email" class="block text-gray-700 font-medium mb-1">Email:</label>
+                        <input type="email" id="login-email" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div class="mb-6">
+                        <label for="password" class="block text-gray-700 font-medium mb-1">Password:</label>
+                        <input type="password" id="login-password" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <button type="submit" id="login-button" class="w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition duration-300">
+                        Login
+                    </button>
+                    <p id="login-status" class="mt-3 text-center font-medium"></p>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <!-- JavaScript for API Interaction -->
+    <script>
+        // *** ဤ URL ကို သင်၏ Worker API URL ဖြင့် အစားထိုးပါ ***
+        // URL မှားယွင်းခြင်းကြောင့် ဖြစ်သော Error ကို ဖြေရှင်းရန် ယာယီ URL ဖြင့် အစားထိုးလိုက်သည်။
+        const API_BASE_URL = "https://real-estate-api.myuser.workers.dev"; 
+        const propertyList = document.getElementById('property-list');
+        const loadingMessage = document.getElementById('loading-message');
+        const errorMessage = document.getElementById('error-message');
+        const loginForm = document.getElementById('agent-login-form');
+        const loginStatus = document.getElementById('login-status');
+        const loginButton = document.getElementById('login-button');
+        
+        // Helper function to format price
+        function formatPrice(price) {
+            return new Intl.NumberFormat('my-MM', {
+                style: 'currency',
+                currency: 'MMK',
+                minimumFractionDigits: 0
+            }).format(price);
+        }
+
+        // Card တစ်ခုချင်းစီကို HTML အဖြစ် ပြောင်းလဲပေးသည်
+        function createPropertyCard(property) {
+            const card = document.createElement('div');
+            card.className = 'property-card bg-white rounded-xl overflow-hidden shadow-lg';
+            
+            // Placeholder Image (R2 မချိတ်ရသေးခင်အတွက်)
+            const imageUrl = property.image_url || `https://placehold.co/400x250/334155/ffffff?text=${encodeURIComponent(property.location)}`;
+
+            card.innerHTML = `
+                <!-- [Image of Property] -->
+                <img src="${imageUrl}" alt="${property.title}" class="w-full h-48 object-cover">
+                <div class="p-6">
+                    <div class="flex justify-between items-start mb-3">
+                        <h3 class="text-xl font-bold text-gray-900">${property.title}</h3>
+                        <span class="px-3 py-1 text-sm font-semibold rounded-full ${property.status === 'For Sale' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}">
+                            ${property.status}
+                        </span>
+                    </div>
+                    <p class="text-2xl font-extrabold text-indigo-600 mb-4">${formatPrice(property.price)}</p>
+                    <p class="text-gray-500 mb-2 truncate">${property.description || 'အသေးစိတ် ဖော်ပြချက် မရှိပါ'} ...</p>
+                    <div class="text-sm text-gray-600">
+                        <p class="flex items-center mb-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                            </svg>
+                            ${property.location}
+                        </p>
+                        <p class="flex items-center">
+                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/>
+                            </svg>
+                            Agent: ${property.agent_name || 'N/A'}
+                        </p>
+                    </div>
+                </div>
+            `;
+            return card;
+        }
+
+        // API မှ Property Data များကို ဆွဲယူခြင်း
+        async function fetchProperties() {
+            loadingMessage.classList.remove('hidden');
+            errorMessage.classList.add('hidden');
+            propertyList.innerHTML = ''; 
+
+            let result;
+            let isMocked = false;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/properties`);
+                result = await response.json();
+            } catch (error) {
+                console.error("Fetch Error: Using Mock Data Fallback", error);
+                
+                isMocked = true;
+                
+                // Mock Data Injection
+                result = {
+                    success: true,
+                    data: [
+                        { id: 1, title: 'Mock: ရွှေတိဂုံအနီး တိုက်ခန်း (ယာယီ)', description: 'Worker ကို Deploy လုပ်ပြီး URL အစားထိုးပါ', price: 150000000, location: 'ရန်ကုန်၊ ဗဟန်း', status: 'For Sale', agent_name: 'Mock Agent' },
+                        { id: 2, title: 'Mock: မြို့သစ် စီမံကိန်း ခြံကျယ် (ယာယီ)', description: 'Worker ကို Deploy လုပ်ပြီး URL အစားထိုးပါ', price: 450000000, location: 'မန္တလေး၊ ပြင်ဦးလွင်', status: 'Pending', agent_name: 'Mock Agent' }
+                    ]
+                };
+                
+                errorMessage.classList.remove('hidden');
+                errorMessage.innerHTML = `
+                    API Server သို့ ချိတ်ဆက်၍ မရပါ။ (Failed to Fetch)<br>
+                    <span class="text-sm text-gray-700 font-normal">
+                        - ၎င်းသည် **API URL ကို အစားမထိုးရသေးခြင်း** သို့မဟုတ် Worker မရှိခြင်းကြောင့် ဖြစ်ပါသည်။ <br>
+                        - UI ကို ကြည့်ရှုနိုင်ရန် **ယာယီ Mock Data** ကို ပြသထားသည်။
+                    </span>
+                `;
+            }
+
+            loadingMessage.classList.add('hidden');
+
+            if (result && result.success && result.data && result.data.length > 0) {
+                result.data.forEach(property => {
+                    propertyList.appendChild(createPropertyCard(property));
+                });
+            } else if (!isMocked) {
+                // Only show this if it was a real fetch that failed to return data
+                propertyList.innerHTML = '<p class="col-span-full text-center text-lg text-gray-500">လက်ရှိတွင် အိမ်ခြံမြေ စာရင်း မရှိသေးပါ</p>';
+            }
+        }
+
+        // Agent Login လုပ်ဆောင်ချက်
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            
+            loginButton.disabled = true;
+            loginButton.textContent = 'ဝင်ရောက်နေပါသည်...';
+            loginStatus.className = 'mt-3 text-center font-medium';
+            loginStatus.textContent = '';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Login အောင်မြင်ပါက Token ကို သိမ်းဆည်းထားပါ
+                    localStorage.setItem('agentToken', result.token);
+                    localStorage.setItem('agentId', result.agentId);
+                    
+                    loginStatus.classList.add('text-green-600');
+                    loginStatus.textContent = 'Login အောင်မြင်သည်။ Dashboard သို့ ပို့ဆောင်ပါမည်...';
+                    
+                    // Production တွင် Agent Dashboard စာမျက်နှာသို့ ပို့ဆောင်ပါ
+                    // setTimeout(() => { window.location.href = '/dashboard.html'; }, 1000); 
+
+                } else {
+                    loginStatus.classList.add('text-red-600');
+                    loginStatus.textContent = `Login မအောင်မြင်ပါ။: ${result.error}`;
+                }
+
+            } catch (error) {
+                console.error("Login Error:", error);
+                loginStatus.classList.add('text-red-600');
+                loginStatus.textContent = 'Server သို့ ချိတ်ဆက်ရာတွင် အမှားအယွင်းရှိသည်။';
+            } finally {
+                loginButton.disabled = false;
+                loginButton.textContent = 'Login';
+            }
+        });
+
+        // စာမျက်နှာစဖွင့်သည်နှင့် Property များကို စတင် ဆွဲယူခြင်း
+        window.onload = fetchProperties;
+
+    </script>
+</body>
+</html>
