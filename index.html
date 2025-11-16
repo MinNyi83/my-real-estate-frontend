@@ -53,11 +53,11 @@
                 <form id="agent-login-form">
                     <div class="mb-4">
                         <label for="email" class="block text-gray-700 font-medium mb-1">Email:</label>
-                        <input type="email" id="login-email" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                        <input type="email" id="login-email" required class class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
                     </div>
                     <div class="mb-6">
                         <label for="password" class="block text-gray-700 font-medium mb-1">Password:</label>
-                        <input type="password" id="login-password" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                        <input type="password" id="login-password" required class class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
                     </div>
                     <button type="submit" id="login-button" class="w-full px-4 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition duration-300">
                         Login
@@ -70,9 +70,8 @@
 
     <!-- JavaScript for API Interaction -->
     <script>
-        // *** ဤ URL ကို သင်၏ Worker API URL ဖြင့် အစားထိုးပါ ***
-        // URL မှားယွင်းခြင်းကြောင့် ဖြစ်သော Error ကို ဖြေရှင်းရန် ယာယီ URL ဖြင့် အစားထိုးလိုက်သည်။
-        const API_BASE_URL = "https://real-estate-api.myuser.workers.dev"; 
+        // *** API URL အမှန်ဖြင့် အစားထိုးပြီးပါပြီ ***
+        const API_BASE_URL = "https://my-real-estate-backend.nyinyimin2007.workers.dev"; 
         const propertyList = document.getElementById('property-list');
         const loadingMessage = document.getElementById('loading-message');
         const errorMessage = document.getElementById('error-message');
@@ -170,6 +169,17 @@
                 result.data.forEach(property => {
                     propertyList.appendChild(createPropertyCard(property));
                 });
+                if (isMocked) {
+                    // API ချိတ်ဆက်မှု မအောင်မြင်သော်လည်း Mock Data ကို ပြသနေပါက၊ Mocking အကြောင်းကို အနည်းငယ် ပျော့ပြောင်းပြပါမည်
+                    errorMessage.innerHTML = `
+                        API ချိတ်ဆက်ရာတွင် ပြဿနာရှိပါသည်။ <br>
+                        <span class="text-sm text-gray-700 font-normal">
+                            (Worker ကို Deploy လုပ်ပြီးပြီဆိုလျှင် **CORS** ကို စစ်ဆေးပါ။)
+                        </span>
+                    `;
+                } else {
+                    errorMessage.classList.add('hidden');
+                }
             } else if (!isMocked) {
                 // Only show this if it was a real fetch that failed to return data
                 propertyList.innerHTML = '<p class="col-span-full text-center text-lg text-gray-500">လက်ရှိတွင် အိမ်ခြံမြေ စာရင်း မရှိသေးပါ</p>';
